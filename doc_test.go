@@ -24,7 +24,7 @@ func ExampleNotFound() {
 }
 
 // ExampleWrap demonstrates wrapping a low-level cause and traversing the
-// chain with errors.Is.
+// chain with [errors.Is].
 func ExampleWrap() {
 	sentinel := errors.New("sql: no rows")
 	err := apperr.Wrap(sentinel, apperr.KindNotFound, "user not found")

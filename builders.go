@@ -14,14 +14,14 @@ func newErrorf(k Kind, format string, args ...any) *Error {
 	return &Error{Kind: k, Message: fmt.Sprintf(format, args...)}
 }
 
-// Wrap converts a plain error into a [*Error] preserving the original as
+// Wrap converts a plain error into a *[Error] preserving the original as
 // cause. The cause is accessible via [errors.Is] and [errors.As].
 //
 //	if errors.Is(err, sql.ErrNoRows) {
 //	    return apperr.Wrap(err, apperr.KindNotFound, "user not found")
 //	}
 //
-// Wrap converts a plain error into a [*Error] preserving the original as cause.
+// Wrap converts a plain error into a *[Error] preserving the original as cause.
 func Wrap(cause error, k Kind, message string) *Error {
 	return &Error{Kind: k, Message: message, cause: cause}
 }
@@ -68,7 +68,7 @@ func Conflict(reason string) *Error { return newError(KindConflict, reason) }
 func Conflictf(msg string, args ...any) *Error { return newErrorf(KindConflict, msg, args...) }
 
 // ConflictField returns a [KindConflict] error with a single-field
-// [*validation.Error] attached, so the response layer can surface which
+// *[validation.Error] attached, so the response layer can surface which
 // field caused the conflict.
 //
 //	return apperr.ConflictField("email", "already registered")
