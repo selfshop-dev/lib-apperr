@@ -35,7 +35,7 @@ type Error struct {
 	Kind Kind
 }
 
-// Compile-time check: [*Error] implements the error interface.
+// Compile-time check: *[Error] implements the error interface.
 var _ error = (*Error)(nil) //nolint:errcheck // blank identifier is intentional: compile-time interface check
 
 // Error implements the error interface.
@@ -62,7 +62,7 @@ func (e *Error) Error() string {
 // the chain.
 func (e *Error) Unwrap() error { return e.cause }
 
-// Validation returns the attached [*validation.Error], or nil.
+// Validation returns the attached *[validation.Error], or nil.
 func (e *Error) Validation() *validation.Error { return e.ve }
 
 // Meta returns the structured metadata map, or nil.
@@ -87,7 +87,7 @@ func (e *Error) WithCause(c error) *Error {
 	return e
 }
 
-// WithValidation attaches field-level detail from a [*validation.Error].
+// WithValidation attaches field-level detail from a *[validation.Error].
 // Use for [KindConflict] and [KindUnprocessable] where the response should
 // name the offending field.
 // Not safe for concurrent use — call only during construction.

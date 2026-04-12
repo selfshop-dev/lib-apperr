@@ -8,8 +8,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	apperr "github.com/selfshop-dev/lib-apperr"
 	validation "github.com/selfshop-dev/lib-validation"
+
+	apperr "github.com/selfshop-dev/lib-apperr"
 )
 
 func TestError_Error_Format(t *testing.T) {
