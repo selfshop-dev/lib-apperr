@@ -29,6 +29,7 @@ profile.cov
 # AI & help notes (local only)
 .ai/
 .notes/
+mocks/
 
 # Generated files — never commit, always regenerate
 *_mock.go
