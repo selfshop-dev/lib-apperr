@@ -6,7 +6,7 @@
 [![Go version](https://img.shields.io/github/go-mod/go-version/selfshop-dev/lib-apperr)](go.mod)
 [![License](https://img.shields.io/github/license/selfshop-dev/lib-apperr)](LICENSE)
 
-Семантическая классификация доменных ошибок для Go-сервисов. Без привязки к транспорту. Проект организации [selfshop-dev](https://github.com/selfshop-dev).
+Semantic classification of domain errors for Go services. Transport-agnostic. A project by [selfshop-dev](https://github.com/selfshop-dev).
 
 ### Installation
 
@@ -16,32 +16,32 @@ go get -u github.com/selfshop-dev/lib-apperr
 
 ## Overview
 
-Стандартные Go-ошибки не несут семантики. HTTP-обработчик не может принципиально отличить «пользователь не найден» от «база данных недоступна» без разбора строки сообщения. `lib-apperr` решает это через тип `Kind` — стабильную, транспорт-независимую классификацию, которая управляет маппингом HTTP-статусов, выбором уровня логирования и решениями о повторных попытках.
+Standard Go errors carry no semantics. An HTTP handler cannot meaningfully distinguish "user not found" from "database unavailable" without parsing the error message string. `lib-apperr` solves this with the `Kind` type — a stable, transport-agnostic classification that drives HTTP status mapping, log level selection, and retry decisions.
 
 ```go
-// Доменный слой — без HTTP-зависимостей
+// Domain layer — no HTTP dependencies
 if errors.Is(err, sql.ErrNoRows) {
     return apperr.Wrap(err, apperr.KindNotFound, "user not found")
 }
 
-// Транспортный слой — маппинг Kind → HTTP статус
+// Transport layer — map Kind to HTTP status
 if ae, ok := apperr.As(err); ok {
     status := kindToStatus(ae.Kind) // 404, 503, 500 …
 }
 ```
 
-### Быстрый старт
+### Quick Start
 
 ```go
 import apperr "github.com/selfshop-dev/lib-apperr"
 
-// Создать ошибку
+// Create an error
 return apperr.NotFound("user", id)
 
-// Обернуть существующую
+// Wrap an existing error
 return apperr.Wrap(err, apperr.KindUnavailable, "postgres unreachable")
 
-// Проверить в обработчике
+// Check in a handler
 if apperr.IsKind(err, apperr.KindNotFound) {
     return cached
 }
@@ -49,9 +49,9 @@ if apperr.IsKind(err, apperr.KindNotFound) {
 
 ## Kind
 
-`Kind` — семантическая классификация ошибки. Значения — часть публичного API-контракта: их строковое представление появляется в логах и ответах внешним системам. Переименование или удаление `Kind` — breaking change.
+`Kind` is the semantic classification of an error. Values are part of the public API contract: their string representation appears in logs and responses to external systems. Renaming or removing a `Kind` is a breaking change.
 
-| Kind | Строка | HTTP | Retryable |
+| Kind | String | HTTP | Retryable |
 |---|---|---|---|
 | `KindInternal` | `internal` | 500 | — |
 | `KindUnknown` | `unknown` | 500 | — |
@@ -63,14 +63,14 @@ if apperr.IsKind(err, apperr.KindNotFound) {
 | `KindUnavailable` | `unavailable` | 503 | ✓ |
 | `KindTimeout` | `timeout` | 504 | ✓ |
 
-`KindInternal` — zero value, безопасный дефолт → HTTP 500.
+`KindInternal` is the zero value — a safe default → HTTP 500.
 
-## Билдеры
+## Builders
 
-Все конструкторы принимают уже готовый `Kind` и возвращают `*Error`. Для каждого Builder'а есть `f`-вариант с `fmt.Sprintf`.
+All constructors accept a `Kind` and return `*Error`. Each builder has an `f`-variant using `fmt.Sprintf`.
 
 ```go
-apperr.NotFound("user", id) // not_found: user 42 not found
+apperr.NotFound("user", id)    // not_found: user 42 not found
 apperr.Unauthorized("bad token")
 apperr.Forbidden("no access")
 apperr.Conflict("email taken")
@@ -79,59 +79,59 @@ apperr.Unavailable("postgres") // unavailable: postgres is temporarily unavailab
 apperr.Timeout("db.Query")     // timeout: db.Query timed out
 apperr.Internal("invariant violated")
 
-// Обёртка существующей ошибки
+// Wrap an existing error
 apperr.Wrap(err, apperr.KindUnavailable, "db unavailable")
 apperr.Wrapf(err, apperr.KindInternal, "process order %d", id)
 apperr.WrapOp(err, apperr.KindNotFound, "UserRepo.FindByID", "user not found")
 
-// Конфликт с указанием поля — для ответов с полевыми деталями
+// Conflict with a specific field — for responses with field-level details
 apperr.ConflictField("email", "already registered")
 ```
 
-## Декораторы
+## Decorators
 
-`With*`-методы мутируют получатель и возвращают его же. Вызывать только во время конструирования, в одной горутине — не после передачи ошибки в другую горутину.
+`With*` methods mutate the receiver and return it. Call only during construction, in a single goroutine — not after the error has been passed to another goroutine.
 
 ```go
 apperr.NotFound("order", id).
-    WithOp("OrderService.Find") // появится первым в Error(): "OrderService.Find: not_found: …"
+    WithOp("OrderService.Find") // appears first in Error(): "OrderService.Find: not_found: …"
 
 apperr.Internal("unexpected nil").
     WithOp("PaymentService.Charge").
-    WithStack() // захватить стек — только на неожиданных путях
+    WithStack() // capture stack — only on truly unexpected paths
 
 apperr.Conflict("email taken").
-    WithValidation(c.Validation()) // прикрепить полевые ошибки из lib-validation
+    WithValidation(c.Validation()) // attach field errors from lib-validation
 
 apperr.Internal("debug info").
     WithMetaPair("user_id", id).
-    WithMetaPair("order_id", oid) // произвольные метаданные
+    WithMetaPair("order_id", oid) // arbitrary metadata
 ```
 
-## Инспекция
+## Inspection
 
-Несколько способов проверить ошибку в транспортном или сервисном слое.
+Several ways to inspect an error in the transport or service layer.
 
 ```go
-// Развернуть *Error из цепочки
+// Unwrap *Error from the chain
 ae, ok := apperr.As(err) // (*Error, bool)
 
-// Получить Kind без развёртки
-apperr.KindOf(err) // Kind или KindUnknown для не-apperr ошибок
+// Get Kind without unwrapping
+apperr.KindOf(err) // Kind, or KindUnknown for non-apperr errors
 
-// Проверить конкретный Kind
+// Check a specific Kind
 apperr.IsKind(err, apperr.KindNotFound)
 
-// Решение о повторной попытке
-apperr.KindOf(err).Retryable() // true для KindUnavailable и KindTimeout
+// Retry decision
+apperr.KindOf(err).Retryable() // true for KindUnavailable and KindTimeout
 
-// Проверить наличие *Error без инспекции
+// Check for *Error without inspection
 apperr.Is(err)
 ```
 
-## Интеграция с lib-validation
+## Integration with lib-validation
 
-`WithValidation` позволяет прикрепить полевые ошибки из `lib-validation` к доменной ошибке. Транспортный слой может затем сериализовать их в теле ответа.
+`WithValidation` attaches field-level errors from `lib-validation` to a domain error. The transport layer can then serialize them into the response body.
 
 ```go
 c := validation.NewCollector("invalid request")
@@ -140,32 +140,32 @@ c.Check(false, validation.TooLong("description", 500))
 
 return apperr.Unprocessable("bad payload").WithValidation(c.Validation())
 
-// На стороне обработчика:
+// On the handler side:
 if ae, ok := apperr.As(err); ok {
     if ve := ae.Validation(); ve != nil {
-        // ve.Fields — все полевые ошибки для сериализации в ответ
+        // ve.Fields — all field errors for serialization into the response
     }
 }
 ```
 
-Для случая конфликта по конкретному полю доступен сокращённый вариант через `ConflictField`.
+For single-field conflicts, a shorthand is available via `ConflictField`.
 
 ## Stack Traces
 
-Захват стека вызовов — opt-in через `WithStack`. `runtime.Callers` стоит ~470 нс и выделяет память, поэтому стек используется только на по-настоящему неожиданных путях.
+Stack capture is opt-in via `WithStack`. `runtime.Callers` costs ~470 ns and allocates memory, so stacks should only be used on truly unexpected paths.
 
 ```go
-// Хорошо — неожиданный сбой
+// Good — unexpected failure
 return apperr.Internal("unexpected nil pointer").
     WithOp("PaymentService.Charge").
     WithStack()
 
-// Плохо — рутинный not_found: стек добавляет стоимость без пользы
+// Bad — routine not_found: stack adds cost with no benefit
 return apperr.NotFound("user", id).WithStack()
 ```
 
-Для форматирования захваченного стека в читаемую строку используется `apperr.FormatStack(e.Stack())`.
+Use `apperr.FormatStack(e.Stack())` to format a captured stack into a readable string.
 
-## Лицензия
+## License
 
 [`MIT`](LICENSE) © 2026-present [`selfshop-dev`](https://github.com/selfshop-dev)
